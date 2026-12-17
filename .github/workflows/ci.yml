@@ -52,6 +52,9 @@ jobs:
           cargo clippy --no-default-features --features ffmpeg7_1,link_vcpkg_ffmpeg -- -D warnings
 
   rust_clippy_check_windows:
+    env:
+      # FFmpeg 9 removed AVCodec fields used by the FFmpeg 8 bindings.
+      VCPKG_REF: 39ec37c17d122da0c98c3279e6a6b0f4efb75c4a # FFmpeg 8.1.2
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,13 +76,19 @@ jobs:
         with:
           path: |
             ${{ github.workspace }}/vcpkg
-          key: vcpkg-${{ runner.os }}
+          key: vcpkg-${{ runner.os }}-${{ env.VCPKG_REF }}
+
+      - uses: actions/checkout@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: microsoft/vcpkg
+          ref: ${{ env.VCPKG_REF }}
+          path: vcpkg
+          persist-credentials: false
 
       - name: Build vcpkg
         if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          git clone https://github.com/microsoft/vcpkg --depth 1
-          ./vcpkg/bootstrap-vcpkg.bat
+        run: ./vcpkg/bootstrap-vcpkg.bat
 
       - name: Install vcpkg
         run: |
@@ -90,7 +99,7 @@ jobs:
           VCPKG_ROOT: ${{ github.workspace }}/vcpkg
           LIBCLANG_PATH: ${{ github.workspace }}/clang/lib
           LLVM_CONFIG_PATH: ${{ github.workspace }}/clang/bin/llvm-config
-        run: cargo clippy --no-default-features --features ffmpeg7_1,link_vcpkg_ffmpeg -- -D warnings
+        run: cargo clippy --no-default-features --features ffmpeg8,link_vcpkg_ffmpeg -- -D warnings
 
   build_static_and_test_ubuntu:
     runs-on: ubuntu-latest
@@ -168,7 +177,7 @@ jobs:
           cd valgrind
           ./autogen.sh
           ./configure
-          make -j$(nproc)
+          make -j"$(nproc)"
 
       - name: Install valgrind
         run: |
@@ -230,7 +239,7 @@ jobs:
           cd ./tmp/ffmpeg_build/lib
           i686-w64-mingw32-gcc -shared -o libffmpeg.dll \
             -Wl,--out-implib,libffmpeg.lib \
-            -Wl,--whole-archive *.a -Wl,--no-whole-archive \
+            -Wl,--whole-archive ./*.a -Wl,--no-whole-archive \
             -lgdi32 \
             -lpsapi \
             -lole32 \
@@ -324,6 +333,6 @@ jobs:
             libvpx-dev libfdk-aac-dev libmp3lame-dev libopus-dev
 
       - name: Set env
-        run: echo "DOCS_RS=1" >> $GITHUB_ENV
+        run: echo "DOCS_RS=1" >> "$GITHUB_ENV"
       - name: Document Generation
         run: cargo doc

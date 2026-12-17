@@ -178,7 +178,7 @@ jobs:
           cd valgrind
           ./autogen.sh
           ./configure
-          make -j$(nproc)
+          make -j"$(nproc)"
 
       - name: Install valgrind
         run: |
@@ -243,7 +243,7 @@ jobs:
           i686-w64-mingw32-ar d libswscale.a framepool.o
           i686-w64-mingw32-gcc -shared -o libffmpeg.dll \
             -Wl,--out-implib,libffmpeg.lib \
-            -Wl,--whole-archive *.a -Wl,--no-whole-archive \
+            -Wl,--whole-archive ./*.a -Wl,--no-whole-archive \
             -lgdi32 \
             -lpsapi \
             -lole32 \
@@ -337,6 +337,6 @@ jobs:
             libvpx-dev libfdk-aac-dev libmp3lame-dev libopus-dev
 
       - name: Set env
-        run: echo "DOCS_RS=1" >> $GITHUB_ENV
+        run: echo "DOCS_RS=1" >> "$GITHUB_ENV"
       - name: Document Generation
         run: cargo doc
